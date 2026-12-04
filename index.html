@@ -429,6 +429,7 @@
         </label>
       </div>
 
+      <div id="last-backup-info" class="text-xs text-center text-zinc-400"></div>
       <div id="backup-status" class="text-xs text-center text-emerald-400 hidden"></div>
     </div>
   </div>
@@ -560,6 +561,16 @@
 
     function saveState() {
       localStorage.setItem('emberkit_state_v1', JSON.stringify(state));
+    }
+
+    // ==================== PERSISTENT STORAGE REQUEST ====================
+    async function ensurePersistentStorage() {
+      if (navigator.storage && navigator.storage.persist) {
+        const alreadyPersisted = await navigator.storage.persisted();
+        if (!alreadyPersisted) {
+          await navigator.storage.persist(); // browser may grant or refuse
+        }
+      }
     }
 
     // ==================== STREAK & EVOLVING FIRE + DYNAMIC LOGO ENGINE ====================
@@ -914,21 +925,7 @@
         `;
       }).join('');
 
-      lucide.createIcons();document.addEventListener('DOMContentLoaded', () => {
-  const today = getLocalDateStr();
-  document.getElementById('quick-note-date').value = today;
-  document.getElementById('tab-note-date').value = today;
-
-  loadState();
-  renderHabits();
-  updateFireDisplay();
-  updateNotesBadge();
-  renderNotesFeed();
-  lucide.createIcons();
-
-  ensurePersistentStorage();   // <-- new line
-  updateBackupStatus();        // <-- new line (from the backup step)
-});
+      lucide.createIcons();
     }
 
     // ==================== NOTES ENGINE ====================
@@ -1041,9 +1038,10 @@
       lucide.createIcons();
     }
 
-    // ==================== BACKUP EXPORT / IMPORT ====================
+    // ==================== BACKUP EXPORT / IMPORT & REMINDER ====================
     function openBackupModal() {
       document.getElementById('backup-status').classList.add('hidden');
+      updateBackupStatus();
       const modal = document.getElementById('backup-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -1064,9 +1062,26 @@
       a.click();
       URL.revokeObjectURL(url);
 
+      localStorage.setItem('emberkit_last_backup', getLocalDateStr());
+      updateBackupStatus();
+
       const status = document.getElementById('backup-status');
-      status.textContent = 'Backup file downloaded to your device!';
+      status.textContent = 'Backup saved to your Downloads / Files app.';
       status.classList.remove('hidden');
+    }
+
+    function updateBackupStatus() {
+      const el = document.getElementById('last-backup-info');
+      if (!el) return;
+      const last = localStorage.getItem('emberkit_last_backup');
+      if (!last) {
+        el.textContent = 'No backup yet. Export one now to protect your data.';
+        el.className = 'text-xs text-center text-amber-400';
+        return;
+      }
+      const days = Math.round((new Date(getLocalDateStr()) - new Date(last)) / 86400000);
+      el.textContent = days === 0 ? 'Last backup: today.' : `Last backup: ${days} day(s) ago.`;
+      el.className = days > 7 ? 'text-xs text-center text-amber-400' : 'text-xs text-center text-zinc-400';
     }
 
     function importBackupJson(event) {
@@ -1186,15 +1201,7 @@
         }).catch(() => {});
       });
     }
-async function ensurePersistentStorage() {
-  if (navigator.storage && navigator.storage.persist) {
-    const alreadyPersisted = await navigator.storage.persisted();
-    if (!alreadyPersisted) {
-      await navigator.storage.persist(); // browser may grant or refuse
-    }
-  }
-}
-ensurePersistentStorage();
+
     // ==================== BOOTSTRAP ====================
     document.addEventListener('DOMContentLoaded', () => {
       const today = getLocalDateStr();
@@ -1207,6 +1214,9 @@ ensurePersistentStorage();
       updateNotesBadge();
       renderNotesFeed();
       lucide.createIcons();
+
+      ensurePersistentStorage();
+      updateBackupStatus();
     });
   </script>
 </body>
