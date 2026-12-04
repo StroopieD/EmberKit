@@ -2,8 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>EmberKit — Tile Habit Tracker & Daily Notes</title>
+  <meta name="theme-color" content="#09090b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EmberKit" />
+  <link rel="manifest" href="./manifest.json" />
+  <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link id="dynamic-apple-icon" rel="apple-touch-icon" href="./icon.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
@@ -21,6 +28,7 @@
       background-color: var(--bg-main);
       color: #f4f4f5;
       min-height: 100vh;
+      padding-bottom: env(safe-area-inset-bottom);
     }
 
     .mono {
@@ -106,29 +114,47 @@
 
   <!-- Top Navigation Bar -->
   <header class="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20">
-          <i data-lucide="flame" class="w-5 h-5 text-white fill-white"></i>
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- Dynamic Streak-Evolving App Logo -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div id="header-logo-badge"
+             class="w-9 h-9 rounded-xl flex items-center justify-center shadow-lg transition-all duration-500 shrink-0"
+             style="background: linear-gradient(135deg, #ea580c, #fb923c); box-shadow: 0 4px 14px rgba(249, 115, 22, 0.3);">
+          <svg viewBox="0 0 120 120" class="w-6 h-6 overflow-visible">
+            <g id="header-logo-flame" style="transform-origin: 60px 98px; transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);">
+              <path d="M60 18 C60 18 89 44 89 72 C89 89 76 100 60 100 C44 100 31 89 31 72 C31 58 40 46 46 39 C45 48 51 52 51 52 C48 39 54 26 60 18 Z"
+                    fill="#ffffff" />
+              <path id="header-logo-core"
+                    d="M60 44 C60 44 75 59 75 76 C75 87 68 95 60 95 C52 95 45 87 45 76 C45 66 52 56 60 44 Z"
+                    fill="#fef08a" />
+            </g>
+          </svg>
         </div>
-        <div>
-          <span class="font-extrabold text-lg tracking-tight text-white">Ember<span class="text-orange-500">Kit</span></span>
-          <span class="hidden sm:inline-block ml-2 text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400">Habits + Notes</span>
+        <div class="truncate">
+          <span class="font-extrabold text-lg tracking-tight text-white">Ember<span id="header-brand-accent" class="text-orange-500 transition-colors duration-500">Kit</span></span>
+          <span id="offline-pill" class="hidden sm:inline-block ml-2 text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400">Offline Ready</span>
         </div>
       </div>
 
-      <!-- View Tabs -->
-      <nav class="flex items-center bg-zinc-900 p-1 rounded-xl border border-zinc-800">
-        <button id="tab-dashboard" onclick="switchTab('dashboard')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all bg-zinc-800 text-white shadow-sm">
-          <i data-lucide="layout-grid" class="w-4 h-4"></i>
-          <span>Habits & Fire</span>
+      <!-- Right Controls: Backup/Restore + View Tabs -->
+      <div class="flex items-center gap-2">
+        <button onclick="openBackupModal()" title="Backup & Install Info"
+                class="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-white transition">
+          <i data-lucide="hard-drive-download" class="w-4 h-4"></i>
         </button>
-        <button id="tab-notes" onclick="switchTab('notes')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-zinc-400 hover:text-zinc-200">
-          <i data-lucide="notebook-pen" class="w-4 h-4"></i>
-          <span>Notes Feed</span>
-          <span id="notes-badge" class="text-[11px] mono px-1.5 py-0.2 rounded-md bg-zinc-800 text-zinc-300">0</span>
-        </button>
-      </nav>
+
+        <nav class="flex items-center bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+          <button id="tab-dashboard" onclick="switchTab('dashboard')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-zinc-800 text-white shadow-sm">
+            <i data-lucide="layout-grid" class="w-4 h-4"></i>
+            <span>Habits</span>
+          </button>
+          <button id="tab-notes" onclick="switchTab('notes')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-zinc-400 hover:text-zinc-200">
+            <i data-lucide="notebook-pen" class="w-4 h-4"></i>
+            <span>Notes</span>
+            <span id="notes-badge" class="text-[11px] mono px-1.5 py-0.2 rounded-md bg-zinc-800 text-zinc-300">0</span>
+          </button>
+        </nav>
+      </div>
     </div>
   </header>
 
@@ -201,12 +227,12 @@
             </div>
           </div>
 
-          <!-- Right: Preview Slider + Quick Stats -->
+          <!-- Right: Preview Slider -->
           <div class="w-full md:w-64 bg-zinc-950/80 border border-zinc-800/90 rounded-xl p-4 space-y-3">
             <div class="flex items-center justify-between text-xs">
               <span class="font-semibold text-zinc-300 flex items-center gap-1.5">
                 <i data-lucide="sparkles" class="w-3.5 h-3.5 text-orange-400"></i>
-                Preview Fire Growth
+                Preview Fire & Logo
               </span>
               <span id="preview-days-label" class="mono text-zinc-400">Live</span>
             </div>
@@ -257,7 +283,7 @@
         <div class="flex items-center justify-between">
           <div>
             <h2 class="text-xl font-bold text-white tracking-tight">Your Habits</h2>
-            <p class="text-xs text-zinc-400">Click the check button for today, or click any tile in the 15-week grid to toggle past days.</p>
+            <p class="text-xs text-zinc-400">Tap the check button for today, or tap any tile in the 15-week grid to toggle past days.</p>
           </div>
           <button onclick="openHabitModal()"
                   class="px-4 py-2 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 font-bold text-sm transition flex items-center gap-2 shadow-sm">
@@ -354,17 +380,13 @@
         <!-- Icon Picker -->
         <div>
           <label class="block text-xs font-semibold text-zinc-400 mb-1.5">Icon</label>
-          <div id="icon-picker" class="grid grid-cols-6 gap-2">
-            <!-- Populated by JS -->
-          </div>
+          <div id="icon-picker" class="grid grid-cols-6 gap-2"></div>
         </div>
 
         <!-- Color Swatch Picker (HabitKit Style) -->
         <div>
           <label class="block text-xs font-semibold text-zinc-400 mb-1.5">Tile Color</label>
-          <div id="color-picker" class="flex items-center gap-2.5 flex-wrap">
-            <!-- Populated by JS -->
-          </div>
+          <div id="color-picker" class="flex items-center gap-2.5 flex-wrap"></div>
         </div>
       </div>
 
@@ -376,6 +398,38 @@
           Create Habit
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: PHONE STORAGE & BACKUP ==================== -->
+  <div id="backup-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">Phone Storage & Backup</h3>
+        <button onclick="closeBackupModal()" class="text-zinc-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-zinc-400 leading-relaxed">
+        Everything is saved directly on your phone. To install as a standalone app, open your browser menu and tap <strong class="text-zinc-200">Install App</strong> or <strong class="text-zinc-200">Add to Home Screen</strong>. Use export/import below to back up your data anytime.
+      </p>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="exportBackupJson()"
+                class="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold transition">
+          <i data-lucide="download" class="w-4 h-4 text-orange-400"></i>
+          <span>Export Backup</span>
+        </button>
+
+        <label class="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold transition cursor-pointer">
+          <i data-lucide="upload" class="w-4 h-4 text-emerald-400"></i>
+          <span>Import Backup</span>
+          <input type="file" accept=".json" class="hidden" onchange="importBackupJson(event)" />
+        </label>
+      </div>
+
+      <div id="backup-status" class="text-xs text-center text-emerald-400 hidden"></div>
     </div>
   </div>
 
@@ -396,7 +450,7 @@
       'sun', 'heart-pulse', 'music', 'pen-tool', 'bed', 'sprout'
     ];
 
-    const WEEKS_TO_SHOW = 15; // 15 columns * 7 rows = 105 days grid
+    const WEEKS_TO_SHOW = 15;
 
     // ==================== DATE HELPERS ====================
     function getLocalDateStr(dateObj = new Date()) {
@@ -434,7 +488,6 @@
       const sampleHabit1Dates = [];
       const sampleHabit2Dates = [];
 
-      // Seed realistic past 18 days so the grid & fire look alive on first load
       for (let i = 1; i <= 18; i++) {
         if (i !== 6 && i !== 13) sampleHabit1Dates.push(addDays(today, -i));
         if (i <= 5 || (i >= 8 && i <= 15)) sampleHabit2Dates.push(addDays(today, -i));
@@ -509,9 +562,8 @@
       localStorage.setItem('emberkit_state_v1', JSON.stringify(state));
     }
 
-    // ==================== STREAK & EVOLVING FIRE ENGINE ====================
+    // ==================== STREAK & EVOLVING FIRE + DYNAMIC LOGO ENGINE ====================
     function calculateGlobalStreak() {
-      // A day counts toward the global streak if AT LEAST ONE habit was completed on that day
       const activeSet = new Set();
       state.habits.forEach(h => {
         h.completedDates.forEach(d => activeSet.add(d));
@@ -552,6 +604,7 @@
           name: 'Dormant Ember',
           desc: 'Complete any habit today to ignite your flame and start your streak.',
           scale: 0.62,
+          logoScale: 0.78,
           outer1: '#52525b',
           outer2: '#71717a',
           inner1: '#a1a1aa',
@@ -567,6 +620,7 @@
           name: 'Kindled Spark (1–6d)',
           desc: 'Your flame is lit! Reach 7 days to intensify the heat and grow the fire.',
           scale: 0.78 + (days * 0.025),
+          logoScale: 0.88 + (days * 0.015),
           outer1: '#ea580c',
           outer2: '#fb923c',
           inner1: '#facc15',
@@ -582,6 +636,7 @@
           name: 'Golden Blaze (7–13d)',
           desc: 'One full week strong! Your fire burns hotter and brighter with golden energy.',
           scale: 0.96 + ((days - 7) * 0.015),
+          logoScale: 0.98 + ((days - 7) * 0.01),
           outer1: '#d97706',
           outer2: '#fbbf24',
           inner1: '#fef08a',
@@ -597,6 +652,7 @@
           name: 'Blue-Hot Inferno (14–29d)',
           desc: 'Two+ weeks of consistency! Extreme heat shifts your flame into electric cyan-blue.',
           scale: 1.08 + ((days - 14) * 0.006),
+          logoScale: 1.06,
           outer1: '#0284c7',
           outer2: '#38bdf8',
           inner1: '#bae6fd',
@@ -612,6 +668,7 @@
           name: 'Mythic Plasma (30d+)',
           desc: 'Unstoppable momentum! Maximum fire size and ultraviolet plasma core unlocked.',
           scale: 1.22,
+          logoScale: 1.14,
           outer1: '#7c3aed',
           outer2: '#ec4899',
           inner1: '#f5d0fe',
@@ -623,6 +680,43 @@
           badgeText: '#f5d0fe'
         };
       }
+    }
+
+    function updateDynamicAppIcons(tier) {
+      // 1. Update Header Logo Badge & Flame
+      const logoBadge = document.getElementById('header-logo-badge');
+      const logoFlame = document.getElementById('header-logo-flame');
+      const logoCore = document.getElementById('header-logo-core');
+      const brandAccent = document.getElementById('header-brand-accent');
+
+      logoBadge.style.background = `linear-gradient(135deg, ${tier.outer1}, ${tier.outer2})`;
+      logoBadge.style.boxShadow = `0 4px 14px ${tier.glow}55`;
+      logoFlame.style.transform = `scale(${tier.logoScale})`;
+      logoCore.setAttribute('fill', tier.inner1);
+      brandAccent.style.color = tier.outer2;
+
+      // 2. Generate Dynamic SVG Favicon & Apple Touch Icon matching current streak tier
+      const svgMarkup = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <defs>
+            <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="${tier.outer1}"/>
+              <stop offset="100%" stop-color="${tier.outer2}"/>
+            </linearGradient>
+          </defs>
+          <rect width="120" height="120" rx="28" fill="url(#bg)"/>
+          <g transform="translate(60 98) scale(${tier.logoScale}) translate(-60 -98)">
+            <path d="M60 18 C60 18 89 44 89 72 C89 89 76 100 60 100 C44 100 31 89 31 72 C31 58 40 46 46 39 C45 48 51 52 51 52 C48 39 54 26 60 18 Z" fill="#ffffff"/>
+            <path d="M60 44 C60 44 75 59 75 76 C75 87 68 95 60 95 C52 95 45 87 45 76 C45 66 52 56 60 44 Z" fill="${tier.inner1}"/>
+          </g>
+        </svg>
+      `.trim();
+
+      const encodedSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgMarkup);
+      const fav = document.getElementById('dynamic-favicon');
+      const appleIcon = document.getElementById('dynamic-apple-icon');
+      if (fav) fav.href = encodedSvg;
+      if (appleIcon) appleIcon.href = encodedSvg;
     }
 
     function updateFireDisplay() {
@@ -656,6 +750,9 @@
 
       document.getElementById('flame-scaler').style.transform = `scale(${tier.scale})`;
 
+      // Sync header logo & browser tab icon with streak tier
+      updateDynamicAppIcons(tier);
+
       if (previewStreakValue === null) {
         document.getElementById('fire-preview-slider').value = Math.min(realStreak, 60);
       }
@@ -677,9 +774,8 @@
 
     // ==================== HABITKIT GRID RENDERER ====================
     function getGridDates() {
-      // Build 15 weeks ending on Saturday of current week so columns align cleanly Mon-Sun
       const today = new Date();
-      const dayOfWeek = today.getDay(); // 0=Sun, 1=Mon...
+      const dayOfWeek = today.getDay();
       const daysUntilSunday = dayOfWeek === 0 ? 0 : 7 - dayOfWeek;
       const endOfGrid = new Date(today);
       endOfGrid.setDate(today.getDate() + daysUntilSunday);
@@ -696,7 +792,7 @@
 
     function toggleHabitDate(habitId, dateStr) {
       const today = getLocalDateStr();
-      if (dateStr > today) return; // Prevent marking future dates
+      if (dateStr > today) return;
 
       const habit = state.habits.find(h => h.id === habitId);
       if (!habit) return;
@@ -775,7 +871,6 @@
 
         return `
           <div class="rounded-2xl bg-zinc-900/90 border border-zinc-800/90 hover:border-zinc-700/90 p-5 transition-all">
-            <!-- Card Top Row -->
             <div class="flex items-center justify-between gap-4 mb-4">
               <div class="flex items-center gap-3.5 min-w-0">
                 <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
@@ -793,7 +888,6 @@
                 </div>
               </div>
 
-              <!-- Action Buttons -->
               <div class="flex items-center gap-2 shrink-0">
                 <button onclick="toggleHabitDate('${habit.id}', '${today}')"
                         title="${isDoneToday ? 'Completed Today' : 'Complete Today'}"
@@ -811,7 +905,6 @@
               </div>
             </div>
 
-            <!-- HabitKit Contribution Tile Matrix -->
             <div class="bg-zinc-950/90 border border-zinc-800/70 rounded-xl p-3.5 overflow-x-auto">
               <div class="tile-grid w-max mx-auto sm:mx-0">
                 ${tilesHtml}
@@ -848,7 +941,6 @@
       const textInput = document.getElementById('quick-note-input');
       if (addNote(dateInput.value, textInput.value)) {
         textInput.value = '';
-        // Brief visual confirmation on input border
         textInput.classList.add('border-emerald-500');
         setTimeout(() => textInput.classList.remove('border-emerald-500'), 700);
       }
@@ -891,7 +983,6 @@
         clearBtn.classList.add('hidden');
       }
 
-      // Sort newest date first, then newest createdAt first
       const sorted = [...state.notes].sort((a, b) => {
         if (b.date !== a.date) return b.date.localeCompare(a.date);
         return (b.createdAt || 0) - (a.createdAt || 0);
@@ -936,7 +1027,60 @@
       lucide.createIcons();
     }
 
-    // ==================== NAVIGATION & MODAL ====================
+    // ==================== BACKUP EXPORT / IMPORT ====================
+    function openBackupModal() {
+      document.getElementById('backup-status').classList.add('hidden');
+      const modal = document.getElementById('backup-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBackupModal() {
+      const modal = document.getElementById('backup-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function exportBackupJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `emberkit-backup-${getLocalDateStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      const status = document.getElementById('backup-status');
+      status.textContent = 'Backup file downloaded to your device!';
+      status.classList.remove('hidden');
+    }
+
+    function importBackupJson(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (Array.isArray(parsed.habits) && Array.isArray(parsed.notes)) {
+            state = parsed;
+            saveState();
+            renderHabits();
+            updateFireDisplay();
+            updateNotesBadge();
+            renderNotesFeed();
+            const status = document.getElementById('backup-status');
+            status.textContent = 'Backup restored successfully!';
+            status.classList.remove('hidden');
+          }
+        } catch (err) {
+          alert('Invalid backup JSON file.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ==================== NAVIGATION & HABIT MODAL ====================
     function switchTab(tab) {
       const dashView = document.getElementById('view-dashboard');
       const notesView = document.getElementById('view-notes');
@@ -946,13 +1090,13 @@
       if (tab === 'dashboard') {
         dashView.classList.remove('hidden');
         notesView.classList.add('hidden');
-        dashTab.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all bg-zinc-800 text-white shadow-sm';
-        notesTab.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-zinc-400 hover:text-zinc-200';
+        dashTab.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-zinc-800 text-white shadow-sm';
+        notesTab.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-zinc-400 hover:text-zinc-200';
       } else {
         dashView.classList.add('hidden');
         notesView.classList.remove('hidden');
-        notesTab.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all bg-zinc-800 text-white shadow-sm';
-        dashTab.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-zinc-400 hover:text-zinc-200';
+        notesTab.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-zinc-800 text-white shadow-sm';
+        dashTab.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-zinc-400 hover:text-zinc-200';
         renderNotesFeed();
       }
     }
@@ -1017,6 +1161,16 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    // ==================== PWA SERVICE WORKER REGISTRATION ====================
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').then(() => {
+          const pill = document.getElementById('offline-pill');
+          if (pill) pill.textContent = 'Offline Ready';
+        }).catch(() => {});
+      });
     }
 
     // ==================== BOOTSTRAP ====================

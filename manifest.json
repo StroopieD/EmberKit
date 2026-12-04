@@ -1,0 +1,19 @@
+{
+  "name": "EmberKit — Habit Tracker & Daily Notes",
+  "short_name": "EmberKit",
+  "description": "HabitKit-inspired tile habit tracker with an evolving streak fire and searchable daily notes.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
