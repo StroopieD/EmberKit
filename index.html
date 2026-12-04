@@ -914,7 +914,21 @@
         `;
       }).join('');
 
-      lucide.createIcons();
+      lucide.createIcons();document.addEventListener('DOMContentLoaded', () => {
+  const today = getLocalDateStr();
+  document.getElementById('quick-note-date').value = today;
+  document.getElementById('tab-note-date').value = today;
+
+  loadState();
+  renderHabits();
+  updateFireDisplay();
+  updateNotesBadge();
+  renderNotesFeed();
+  lucide.createIcons();
+
+  ensurePersistentStorage();   // <-- new line
+  updateBackupStatus();        // <-- new line (from the backup step)
+});
     }
 
     // ==================== NOTES ENGINE ====================
@@ -1172,7 +1186,15 @@
         }).catch(() => {});
       });
     }
-
+async function ensurePersistentStorage() {
+  if (navigator.storage && navigator.storage.persist) {
+    const alreadyPersisted = await navigator.storage.persisted();
+    if (!alreadyPersisted) {
+      await navigator.storage.persist(); // browser may grant or refuse
+    }
+  }
+}
+ensurePersistentStorage();
     // ==================== BOOTSTRAP ====================
     document.addEventListener('DOMContentLoaded', () => {
       const today = getLocalDateStr();
