@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EmberKit — Tile Habit Tracker & Daily Notes</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+
+    :root {
+      --bg-main: #09090b;
+      --bg-card: #121215;
+      --bg-card-hover: #18181c;
+      --border-subtle: #27272a;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-main);
+      color: #f4f4f5;
+      min-height: 100vh;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+
+    /* HabitKit Tile Grid */
+    .tile-grid {
+      display: grid;
+      grid-template-rows: repeat(7, 1fr);
+      grid-auto-flow: column;
+      gap: 4px;
+    }
+
+    .habit-tile {
+      width: 13px;
+      height: 13px;
+      border-radius: 3.5px;
+      transition: transform 0.12s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+      cursor: pointer;
+    }
+
+    .habit-tile:hover {
+      transform: scale(1.28);
+      z-index: 10;
+    }
+
+    /* Dynamic Evolving Flame Animations */
+    @keyframes flickerOuter {
+      0%, 100% { transform: scale(1) rotate(-1deg); }
+      33% { transform: scale(1.04, 0.97) rotate(1.5deg); }
+      66% { transform: scale(0.98, 1.05) rotate(-1.5deg); }
+    }
+
+    @keyframes flickerInner {
+      0%, 100% { transform: scale(1) translateY(0); }
+      50% { transform: scale(0.94, 1.07) translateY(-1.5px); }
+    }
+
+    @keyframes floatSpark {
+      0% { transform: translateY(0) scale(1); opacity: 0.95; }
+      100% { transform: translateY(-28px) scale(0.2); opacity: 0; }
+    }
+
+    .flame-outer {
+      transform-origin: 50% 88%;
+      animation: flickerOuter 2.2s ease-in-out infinite;
+    }
+
+    .flame-inner {
+      transform-origin: 50% 88%;
+      animation: flickerInner 1.5s ease-in-out infinite;
+    }
+
+    .spark {
+      animation: floatSpark 1.8s ease-out infinite;
+    }
+    .spark-2 {
+      animation: floatSpark 2.3s ease-out infinite 0.6s;
+    }
+    .spark-3 {
+      animation: floatSpark 2.0s ease-out infinite 1.1s;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-orange-500/30 selection:text-orange-200">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20">
+          <i data-lucide="flame" class="w-5 h-5 text-white fill-white"></i>
+        </div>
+        <div>
+          <span class="font-extrabold text-lg tracking-tight text-white">Ember<span class="text-orange-500">Kit</span></span>
+          <span class="hidden sm:inline-block ml-2 text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400">Habits + Notes</span>
+        </div>
+      </div>
+
+      <!-- View Tabs -->
+      <nav class="flex items-center bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+        <button id="tab-dashboard" onclick="switchTab('dashboard')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all bg-zinc-800 text-white shadow-sm">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          <span>Habits & Fire</span>
+        </button>
+        <button id="tab-notes" onclick="switchTab('notes')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-zinc-400 hover:text-zinc-200">
+          <i data-lucide="notebook-pen" class="w-4 h-4"></i>
+          <span>Notes Feed</span>
+          <span id="notes-badge" class="text-[11px] mono px-1.5 py-0.2 rounded-md bg-zinc-800 text-zinc-300">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- ==================== TAB 1: DASHBOARD ==================== -->
+    <section id="view-dashboard" class="space-y-8">
+
+      <!-- Streak & Evolving Fire Hero Card -->
+      <div class="relative overflow-hidden rounded-2xl bg-zinc-900/90 border border-zinc-800 p-6 sm:p-7 shadow-xl">
+        <div id="fire-ambient-glow" class="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full blur-3xl opacity-25 transition-colors duration-700 bg-orange-500"></div>
+
+        <div class="relative flex flex-col md:flex-row items-center justify-between gap-6">
+          <!-- Left: Fire Graphic + Streak Stats -->
+          <div class="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
+            <!-- Dynamic SVG Fire Container -->
+            <div class="relative w-32 h-32 flex items-center justify-center rounded-2xl bg-zinc-950/90 border border-zinc-800/90 shadow-inner shrink-0">
+              <svg id="streak-fire-svg" viewBox="0 0 120 120" class="w-28 h-28 overflow-visible transition-transform duration-500">
+                <defs>
+                  <radialGradient id="fireGlowGrad" cx="50%" cy="65%" r="50%">
+                    <stop id="glow-stop-1" offset="0%" stop-color="#f97316" stop-opacity="0.55" />
+                    <stop id="glow-stop-2" offset="100%" stop-color="#f97316" stop-opacity="0" />
+                  </radialGradient>
+                  <linearGradient id="outerFlameGrad" x1="50%" y1="100%" x2="50%" y2="0%">
+                    <stop id="outer-stop-1" offset="0%" stop-color="#ea580c" />
+                    <stop id="outer-stop-2" offset="100%" stop-color="#fb923c" />
+                  </linearGradient>
+                  <linearGradient id="innerFlameGrad" x1="50%" y1="100%" x2="50%" y2="0%">
+                    <stop id="inner-stop-1" offset="0%" stop-color="#facc15" />
+                    <stop id="inner-stop-2" offset="100%" stop-color="#fef08a" />
+                  </linearGradient>
+                </defs>
+
+                <!-- Ambient Aura -->
+                <circle cx="60" cy="68" r="46" fill="url(#fireGlowGrad)" />
+
+                <!-- Floating Sparks -->
+                <circle id="spark-1" class="spark" cx="44" cy="48" r="2.2" fill="#fdba74" />
+                <circle id="spark-2" class="spark-2" cx="76" cy="44" r="1.8" fill="#fde047" />
+                <circle id="spark-3" class="spark-3" cx="60" cy="36" r="2.4" fill="#fb923c" />
+
+                <!-- Flame Group scaled dynamically by JS -->
+                <g id="flame-scaler" style="transform-origin: 60px 98px; transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);">
+                  <!-- Outer Flame -->
+                  <path class="flame-outer"
+                        d="M60 18 C60 18 89 44 89 72 C89 89 76 100 60 100 C44 100 31 89 31 72 C31 58 40 46 46 39 C45 48 51 52 51 52 C48 39 54 26 60 18 Z"
+                        fill="url(#outerFlameGrad)" />
+                  <!-- Inner Core -->
+                  <path class="flame-inner"
+                        d="M60 44 C60 44 75 59 75 76 C75 87 68 95 60 95 C52 95 45 87 45 76 C45 66 52 56 60 44 Z"
+                        fill="url(#innerFlameGrad)" />
+                </g>
+              </svg>
+            </div>
+
+            <!-- Streak Numbers & Stage Label -->
+            <div>
+              <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-semibold border mb-2" id="fire-tier-badge">
+                <span class="w-2 h-2 rounded-full animate-pulse" id="fire-tier-dot"></span>
+                <span id="fire-tier-name">Warm Flame</span>
+              </div>
+              <div class="flex items-baseline justify-center sm:justify-start gap-2.5">
+                <h1 id="streak-count-display" class="text-4xl sm:text-5xl font-extrabold tracking-tight text-white mono">0</h1>
+                <span class="text-lg font-semibold text-zinc-400">day streak</span>
+              </div>
+              <p id="fire-tier-desc" class="text-sm text-zinc-400 mt-1 max-w-md">
+                Complete at least one habit today to keep your flame burning and evolve its color.
+              </p>
+            </div>
+          </div>
+
+          <!-- Right: Preview Slider + Quick Stats -->
+          <div class="w-full md:w-64 bg-zinc-950/80 border border-zinc-800/90 rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-zinc-300 flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-orange-400"></i>
+                Preview Fire Growth
+              </span>
+              <span id="preview-days-label" class="mono text-zinc-400">Live</span>
+            </div>
+            <input id="fire-preview-slider" type="range" min="0" max="60" value="0"
+                   class="w-full accent-orange-500 cursor-pointer h-1.5 bg-zinc-800 rounded-lg"
+                   oninput="handleFirePreview(this.value)" />
+            <div class="flex justify-between text-[10px] mono text-zinc-500">
+              <span>0d</span>
+              <span>7d</span>
+              <span>14d</span>
+              <span>30d</span>
+              <span>60d+</span>
+            </div>
+            <button id="reset-preview-btn" onclick="resetFirePreview()" class="hidden w-full text-xs py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium transition">
+              Return to Real Streak
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Daily Note Composer -->
+      <div class="rounded-2xl bg-zinc-900/80 border border-zinc-800 p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="pen-line" class="w-4 h-4 text-orange-400"></i>
+            <h2 class="text-sm font-bold text-zinc-100">Quick Daily Note</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="quick-note-date" class="text-xs text-zinc-400">Date:</label>
+            <input type="date" id="quick-note-date"
+                   class="bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1 text-xs text-zinc-200 mono focus:outline-none focus:border-orange-500" />
+          </div>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input type="text" id="quick-note-input" placeholder="Log a thought, win, or reflection for the day..."
+                 onkeydown="if(event.key==='Enter') saveQuickNote()"
+                 class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-orange-500 transition" />
+          <button onclick="saveQuickNote()"
+                  class="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 font-bold text-sm transition flex items-center justify-center gap-2 shrink-0 shadow-lg shadow-orange-500/15">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Save Note</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- HabitKit Grid Header -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-bold text-white tracking-tight">Your Habits</h2>
+            <p class="text-xs text-zinc-400">Click the check button for today, or click any tile in the 15-week grid to toggle past days.</p>
+          </div>
+          <button onclick="openHabitModal()"
+                  class="px-4 py-2 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 font-bold text-sm transition flex items-center gap-2 shadow-sm">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>New Habit</span>
+          </button>
+        </div>
+
+        <!-- Habits List -->
+        <div id="habits-container" class="grid grid-cols-1 gap-4">
+          <!-- Habit Cards injected via JS -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB 2: NOTES FEED ==================== -->
+    <section id="view-notes" class="hidden space-y-6">
+
+      <!-- Search & Filter Bar -->
+      <div class="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-bold text-white">Daily Notes Archive</h2>
+            <p class="text-xs text-zinc-400">Scroll chronologically through your entries or filter by an exact day.</p>
+          </div>
+          <button onclick="clearNoteFilters()" id="clear-filters-btn" class="hidden text-xs font-semibold text-orange-400 hover:text-orange-300 self-start sm:self-auto">
+            Clear filters
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <!-- Text Search -->
+          <div class="sm:col-span-2 relative">
+            <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="notes-search-text" oninput="renderNotesFeed()"
+                   placeholder="Search keywords in your notes..."
+                   class="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-orange-500" />
+          </div>
+
+          <!-- Search by Day (Exact Date Picker) -->
+          <div class="relative">
+            <input type="date" id="notes-search-date" onchange="renderNotesFeed()"
+                   class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-200 mono focus:outline-none focus:border-orange-500" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Add Note inside Notes Tab -->
+      <div class="rounded-2xl bg-zinc-900/60 border border-zinc-800/80 p-4 flex flex-col sm:flex-row gap-3">
+        <input type="date" id="tab-note-date"
+               class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-200 mono focus:outline-none focus:border-orange-500" />
+        <input type="text" id="tab-note-input" placeholder="Write a new note for this date..."
+               onkeydown="if(event.key==='Enter') saveTabNote()"
+               class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-orange-500" />
+        <button onclick="saveTabNote()"
+                class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 font-bold text-sm transition shrink-0">
+          Add Entry
+        </button>
+      </div>
+
+      <!-- Scrollable Notes Stream -->
+      <div id="notes-feed-container" class="space-y-3 max-h-[62vh] overflow-y-auto pr-1">
+        <!-- Notes cards injected via JS -->
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL: CREATE NEW HABIT ==================== -->
+  <div id="habit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">Create New Habit</h3>
+        <button onclick="closeHabitModal()" class="text-zinc-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-zinc-400 mb-1.5">Habit Name</label>
+          <input type="text" id="habit-name-input" placeholder="e.g., Read 20 pages, Morning Run, Code"
+                 class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-orange-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-zinc-400 mb-1.5">Description (optional)</label>
+          <input type="text" id="habit-desc-input" placeholder="e.g., Before checking phone in the morning"
+                 class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-orange-500" />
+        </div>
+
+        <!-- Icon Picker -->
+        <div>
+          <label class="block text-xs font-semibold text-zinc-400 mb-1.5">Icon</label>
+          <div id="icon-picker" class="grid grid-cols-6 gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Color Swatch Picker (HabitKit Style) -->
+        <div>
+          <label class="block text-xs font-semibold text-zinc-400 mb-1.5">Tile Color</label>
+          <div id="color-picker" class="flex items-center gap-2.5 flex-wrap">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button onclick="closeHabitModal()" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-sm font-semibold">
+          Cancel
+        </button>
+        <button onclick="createHabit()" class="px-5 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 text-sm font-bold">
+          Create Habit
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== CONSTANTS & PALETTES ====================
+    const HABIT_COLORS = [
+      { id: 'emerald', name: 'Emerald', hex: '#10b981', glow: 'rgba(16, 185, 129, 0.35)' },
+      { id: 'orange',  name: 'Orange',  hex: '#f97316', glow: 'rgba(249, 115, 22, 0.35)' },
+      { id: 'cyan',    name: 'Cyan',    hex: '#06b6d4', glow: 'rgba(6, 182, 212, 0.35)' },
+      { id: 'violet',  name: 'Violet',  hex: '#8b5cf6', glow: 'rgba(139, 92, 246, 0.35)' },
+      { id: 'rose',    name: 'Rose',    hex: '#f43f5e', glow: 'rgba(244, 63, 94, 0.35)' },
+      { id: 'amber',   name: 'Amber',   hex: '#f59e0b', glow: 'rgba(245, 158, 11, 0.35)' },
+      { id: 'lime',    name: 'Lime',    hex: '#84cc16', glow: 'rgba(132, 204, 22, 0.35)' }
+    ];
+
+    const HABIT_ICONS = [
+      'flame', 'dumbbell', 'book-open', 'code-2', 'droplets', 'brain',
+      'sun', 'heart-pulse', 'music', 'pen-tool', 'bed', 'sprout'
+    ];
+
+    const WEEKS_TO_SHOW = 15; // 15 columns * 7 rows = 105 days grid
+
+    // ==================== DATE HELPERS ====================
+    function getLocalDateStr(dateObj = new Date()) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function addDays(dateStr, delta) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + delta);
+      return getLocalDateStr(dt);
+    }
+
+    function formatDisplayDate(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    // ==================== STATE & STORAGE ====================
+    let state = {
+      habits: [],
+      notes: []
+    };
+
+    let selectedIcon = 'flame';
+    let selectedColor = 'emerald';
+    let previewStreakValue = null;
+
+    function seedInitialData() {
+      const today = getLocalDateStr();
+      const sampleHabit1Dates = [];
+      const sampleHabit2Dates = [];
+
+      // Seed realistic past 18 days so the grid & fire look alive on first load
+      for (let i = 1; i <= 18; i++) {
+        if (i !== 6 && i !== 13) sampleHabit1Dates.push(addDays(today, -i));
+        if (i <= 5 || (i >= 8 && i <= 15)) sampleHabit2Dates.push(addDays(today, -i));
+      }
+
+      state.habits = [
+        {
+          id: 'h-1',
+          name: 'Deep Work & Study',
+          description: '60 minutes of focused, distraction-free session',
+          icon: 'code-2',
+          color: 'emerald',
+          completedDates: sampleHabit1Dates
+        },
+        {
+          id: 'h-2',
+          name: 'Training & Mobility',
+          description: 'Mat session, strength work, or 5km run',
+          icon: 'dumbbell',
+          color: 'orange',
+          completedDates: sampleHabit2Dates
+        },
+        {
+          id: 'h-3',
+          name: 'Read 20 Pages',
+          description: 'Non-fiction or technical reading before sleep',
+          icon: 'book-open',
+          color: 'violet',
+          completedDates: [addDays(today, -1), addDays(today, -2), addDays(today, -3)]
+        }
+      ];
+
+      state.notes = [
+        {
+          id: 'n-1',
+          date: today,
+          text: 'Kicked off EmberKit! Keeping the daily streak alive and logging thoughts right beside my habit grids.',
+          createdAt: Date.now()
+        },
+        {
+          id: 'n-2',
+          date: addDays(today, -1),
+          text: 'Solid training session in the evening and wrapped up reading chapter 4 without checking my phone.',
+          createdAt: Date.now() - 86400000
+        },
+        {
+          id: 'n-3',
+          date: addDays(today, -3),
+          text: 'Consistent small tiles build huge momentum over a few weeks. Need to keep mornings structured.',
+          createdAt: Date.now() - 86400000 * 3
+        }
+      ];
+      saveState();
+    }
+
+    function loadState() {
+      const raw = localStorage.getItem('emberkit_state_v1');
+      if (raw) {
+        try {
+          state = JSON.parse(raw);
+          if (!Array.isArray(state.habits)) state.habits = [];
+          if (!Array.isArray(state.notes)) state.notes = [];
+        } catch (e) {
+          seedInitialData();
+        }
+      } else {
+        seedInitialData();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem('emberkit_state_v1', JSON.stringify(state));
+    }
+
+    // ==================== STREAK & EVOLVING FIRE ENGINE ====================
+    function calculateGlobalStreak() {
+      // A day counts toward the global streak if AT LEAST ONE habit was completed on that day
+      const activeSet = new Set();
+      state.habits.forEach(h => {
+        h.completedDates.forEach(d => activeSet.add(d));
+      });
+
+      const today = getLocalDateStr();
+      const yesterday = addDays(today, -1);
+
+      let cursor = activeSet.has(today) ? today : (activeSet.has(yesterday) ? yesterday : null);
+      if (!cursor) return 0;
+
+      let streak = 0;
+      while (activeSet.has(cursor)) {
+        streak++;
+        cursor = addDays(cursor, -1);
+      }
+      return streak;
+    }
+
+    function calculateHabitStreak(habit) {
+      const set = new Set(habit.completedDates);
+      const today = getLocalDateStr();
+      const yesterday = addDays(today, -1);
+      let cursor = set.has(today) ? today : (set.has(yesterday) ? yesterday : null);
+      if (!cursor) return 0;
+
+      let s = 0;
+      while (set.has(cursor)) {
+        s++;
+        cursor = addDays(cursor, -1);
+      }
+      return s;
+    }
+
+    function getFireTierConfig(days) {
+      if (days === 0) {
+        return {
+          name: 'Dormant Ember',
+          desc: 'Complete any habit today to ignite your flame and start your streak.',
+          scale: 0.62,
+          outer1: '#52525b',
+          outer2: '#71717a',
+          inner1: '#a1a1aa',
+          inner2: '#d4d4d8',
+          glow: '#71717a',
+          spark: '#a1a1aa',
+          badgeBg: 'rgba(113, 113, 122, 0.15)',
+          badgeBorder: 'rgba(113, 113, 122, 0.35)',
+          badgeText: '#d4d4d8'
+        };
+      } else if (days < 7) {
+        return {
+          name: 'Kindled Spark (1–6d)',
+          desc: 'Your flame is lit! Reach 7 days to intensify the heat and grow the fire.',
+          scale: 0.78 + (days * 0.025),
+          outer1: '#ea580c',
+          outer2: '#fb923c',
+          inner1: '#facc15',
+          inner2: '#fef08a',
+          glow: '#f97316',
+          spark: '#fdba74',
+          badgeBg: 'rgba(249, 115, 22, 0.15)',
+          badgeBorder: 'rgba(249, 115, 22, 0.35)',
+          badgeText: '#fdba74'
+        };
+      } else if (days < 14) {
+        return {
+          name: 'Golden Blaze (7–13d)',
+          desc: 'One full week strong! Your fire burns hotter and brighter with golden energy.',
+          scale: 0.96 + ((days - 7) * 0.015),
+          outer1: '#d97706',
+          outer2: '#fbbf24',
+          inner1: '#fef08a',
+          inner2: '#ffffff',
+          glow: '#f59e0b',
+          spark: '#fde047',
+          badgeBg: 'rgba(245, 158, 11, 0.15)',
+          badgeBorder: 'rgba(245, 158, 11, 0.4)',
+          badgeText: '#fcd34d'
+        };
+      } else if (days < 30) {
+        return {
+          name: 'Blue-Hot Inferno (14–29d)',
+          desc: 'Two+ weeks of consistency! Extreme heat shifts your flame into electric cyan-blue.',
+          scale: 1.08 + ((days - 14) * 0.006),
+          outer1: '#0284c7',
+          outer2: '#38bdf8',
+          inner1: '#bae6fd',
+          inner2: '#ffffff',
+          glow: '#0ea5e9',
+          spark: '#7dd3fc',
+          badgeBg: 'rgba(14, 165, 233, 0.15)',
+          badgeBorder: 'rgba(14, 165, 233, 0.4)',
+          badgeText: '#7dd3fc'
+        };
+      } else {
+        return {
+          name: 'Mythic Plasma (30d+)',
+          desc: 'Unstoppable momentum! Maximum fire size and ultraviolet plasma core unlocked.',
+          scale: 1.22,
+          outer1: '#7c3aed',
+          outer2: '#ec4899',
+          inner1: '#f5d0fe',
+          inner2: '#ffffff',
+          glow: '#a855f7',
+          spark: '#f0abfc',
+          badgeBg: 'rgba(168, 85, 247, 0.18)',
+          badgeBorder: 'rgba(236, 72, 153, 0.45)',
+          badgeText: '#f5d0fe'
+        };
+      }
+    }
+
+    function updateFireDisplay() {
+      const realStreak = calculateGlobalStreak();
+      const activeDays = previewStreakValue !== null ? Number(previewStreakValue) : realStreak;
+      const tier = getFireTierConfig(activeDays);
+
+      document.getElementById('streak-count-display').textContent = activeDays;
+      document.getElementById('fire-tier-name').textContent = tier.name;
+      document.getElementById('fire-tier-desc').textContent = tier.desc;
+
+      const badge = document.getElementById('fire-tier-badge');
+      badge.style.backgroundColor = tier.badgeBg;
+      badge.style.borderColor = tier.badgeBorder;
+      badge.style.color = tier.badgeText;
+      document.getElementById('fire-tier-dot').style.backgroundColor = tier.outer2;
+
+      document.getElementById('fire-ambient-glow').style.backgroundColor = tier.glow;
+      document.getElementById('glow-stop-1').setAttribute('stop-color', tier.glow);
+      document.getElementById('glow-stop-2').setAttribute('stop-color', tier.glow);
+      document.getElementById('outer-stop-1').setAttribute('stop-color', tier.outer1);
+      document.getElementById('outer-stop-2').setAttribute('stop-color', tier.outer2);
+      document.getElementById('inner-stop-1').setAttribute('stop-color', tier.inner1);
+      document.getElementById('inner-stop-2').setAttribute('stop-color', tier.inner2);
+
+      ['spark-1', 'spark-2', 'spark-3'].forEach(id => {
+        const el = document.getElementById(id);
+        el.setAttribute('fill', tier.spark);
+        el.style.display = activeDays === 0 ? 'none' : 'block';
+      });
+
+      document.getElementById('flame-scaler').style.transform = `scale(${tier.scale})`;
+
+      if (previewStreakValue === null) {
+        document.getElementById('fire-preview-slider').value = Math.min(realStreak, 60);
+      }
+    }
+
+    function handleFirePreview(val) {
+      previewStreakValue = Number(val);
+      document.getElementById('preview-days-label').textContent = `${val}d preview`;
+      document.getElementById('reset-preview-btn').classList.remove('hidden');
+      updateFireDisplay();
+    }
+
+    function resetFirePreview() {
+      previewStreakValue = null;
+      document.getElementById('preview-days-label').textContent = 'Live';
+      document.getElementById('reset-preview-btn').classList.add('hidden');
+      updateFireDisplay();
+    }
+
+    // ==================== HABITKIT GRID RENDERER ====================
+    function getGridDates() {
+      // Build 15 weeks ending on Saturday of current week so columns align cleanly Mon-Sun
+      const today = new Date();
+      const dayOfWeek = today.getDay(); // 0=Sun, 1=Mon...
+      const daysUntilSunday = dayOfWeek === 0 ? 0 : 7 - dayOfWeek;
+      const endOfGrid = new Date(today);
+      endOfGrid.setDate(today.getDate() + daysUntilSunday);
+
+      const totalDays = WEEKS_TO_SHOW * 7;
+      const dates = [];
+      for (let i = totalDays - 1; i >= 0; i--) {
+        const dt = new Date(endOfGrid);
+        dt.setDate(endOfGrid.getDate() - i);
+        dates.push(getLocalDateStr(dt));
+      }
+      return dates;
+    }
+
+    function toggleHabitDate(habitId, dateStr) {
+      const today = getLocalDateStr();
+      if (dateStr > today) return; // Prevent marking future dates
+
+      const habit = state.habits.find(h => h.id === habitId);
+      if (!habit) return;
+
+      const idx = habit.completedDates.indexOf(dateStr);
+      if (idx > -1) {
+        habit.completedDates.splice(idx, 1);
+      } else {
+        habit.completedDates.push(dateStr);
+      }
+
+      if (previewStreakValue !== null) {
+        resetFirePreview();
+      }
+      saveState();
+      renderHabits();
+      updateFireDisplay();
+    }
+
+    function deleteHabit(habitId) {
+      state.habits = state.habits.filter(h => h.id !== habitId);
+      saveState();
+      renderHabits();
+      updateFireDisplay();
+    }
+
+    function renderHabits() {
+      const container = document.getElementById('habits-container');
+      const today = getLocalDateStr();
+      const gridDates = getGridDates();
+
+      if (state.habits.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-zinc-800 p-10 text-center space-y-3">
+            <p class="text-zinc-400 text-sm">No habits tracked yet. Create your first HabitKit tile card to start building streaks.</p>
+            <button onclick="openHabitModal()" class="px-4 py-2 rounded-xl bg-orange-500 text-zinc-950 font-bold text-sm">Create Habit</button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = state.habits.map(habit => {
+        const colorObj = HABIT_COLORS.find(c => c.id === habit.color) || HABIT_COLORS[0];
+        const completedSet = new Set(habit.completedDates);
+        const isDoneToday = completedSet.has(today);
+        const streak = calculateHabitStreak(habit);
+
+        const tilesHtml = gridDates.map(d => {
+          const isFuture = d > today;
+          const isDone = completedSet.has(d);
+          const isTodayCell = d === today;
+
+          let bg = '#1f1f23';
+          let border = '1px solid rgba(255,255,255,0.03)';
+          let shadow = 'none';
+
+          if (isFuture) {
+            bg = '#131316';
+            border = '1px solid transparent';
+          } else if (isDone) {
+            bg = colorObj.hex;
+            shadow = `0 0 8px ${colorObj.glow}`;
+          }
+
+          if (isTodayCell && !isDone) {
+            border = `1px solid ${colorObj.hex}`;
+          }
+
+          return `<div
+            onclick="${isFuture ? '' : `toggleHabitDate('${habit.id}', '${d}')`}"
+            title="${formatDisplayDate(d)}${isDone ? ' • Completed' : (isFuture ? ' • Upcoming' : ' • Click to mark done')}"
+            class="habit-tile ${isFuture ? 'opacity-30 cursor-default' : ''}"
+            style="background-color: ${bg}; border: ${border}; box-shadow: ${shadow};">
+          </div>`;
+        }).join('');
+
+        return `
+          <div class="rounded-2xl bg-zinc-900/90 border border-zinc-800/90 hover:border-zinc-700/90 p-5 transition-all">
+            <!-- Card Top Row -->
+            <div class="flex items-center justify-between gap-4 mb-4">
+              <div class="flex items-center gap-3.5 min-w-0">
+                <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+                     style="background-color: ${colorObj.hex}20; color: ${colorObj.hex}; border: 1px solid ${colorObj.hex}40;">
+                  <i data-lucide="${habit.icon}" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <h3 class="font-bold text-base text-white truncate">${escapeHtml(habit.name)}</h3>
+                    <span class="text-xs mono font-semibold px-2 py-0.5 rounded-md bg-zinc-950 border border-zinc-800 text-zinc-300 shrink-0">
+                      ${streak}d streak
+                    </span>
+                  </div>
+                  <p class="text-xs text-zinc-400 truncate mt-0.5">${escapeHtml(habit.description || `${habit.completedDates.length} total completions`)}</p>
+                </div>
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="toggleHabitDate('${habit.id}', '${today}')"
+                        title="${isDoneToday ? 'Completed Today' : 'Complete Today'}"
+                        class="h-10 px-3.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                        style="${isDoneToday
+                          ? `background-color: ${colorObj.hex}; color: #09090b; box-shadow: 0 0 14px ${colorObj.glow};`
+                          : `background-color: #18181b; color: #e4e4e7; border: 1px solid #27272a;`}">
+                  <i data-lucide="check" class="w-4 h-4 stroke-[2.75]"></i>
+                  <span class="hidden sm:inline">${isDoneToday ? 'Done' : 'Check In'}</span>
+                </button>
+                <button onclick="deleteHabit('${habit.id}')" title="Delete Habit"
+                        class="h-10 w-9 rounded-xl bg-zinc-950/70 hover:bg-red-950/50 border border-zinc-800/80 hover:border-red-900/60 text-zinc-500 hover:text-red-400 flex items-center justify-center transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- HabitKit Contribution Tile Matrix -->
+            <div class="bg-zinc-950/90 border border-zinc-800/70 rounded-xl p-3.5 overflow-x-auto">
+              <div class="tile-grid w-max mx-auto sm:mx-0">
+                ${tilesHtml}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    // ==================== NOTES ENGINE ====================
+    function addNote(dateStr, text) {
+      const trimmed = text.trim();
+      if (!trimmed) return false;
+      const validDate = dateStr || getLocalDateStr();
+
+      state.notes.unshift({
+        id: 'n-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        date: validDate,
+        text: trimmed,
+        createdAt: Date.now()
+      });
+
+      saveState();
+      updateNotesBadge();
+      renderNotesFeed();
+      return true;
+    }
+
+    function saveQuickNote() {
+      const dateInput = document.getElementById('quick-note-date');
+      const textInput = document.getElementById('quick-note-input');
+      if (addNote(dateInput.value, textInput.value)) {
+        textInput.value = '';
+        // Brief visual confirmation on input border
+        textInput.classList.add('border-emerald-500');
+        setTimeout(() => textInput.classList.remove('border-emerald-500'), 700);
+      }
+    }
+
+    function saveTabNote() {
+      const dateInput = document.getElementById('tab-note-date');
+      const textInput = document.getElementById('tab-note-input');
+      if (addNote(dateInput.value, textInput.value)) {
+        textInput.value = '';
+      }
+    }
+
+    function deleteNote(noteId) {
+      state.notes = state.notes.filter(n => n.id !== noteId);
+      saveState();
+      updateNotesBadge();
+      renderNotesFeed();
+    }
+
+    function updateNotesBadge() {
+      document.getElementById('notes-badge').textContent = state.notes.length;
+    }
+
+    function clearNoteFilters() {
+      document.getElementById('notes-search-text').value = '';
+      document.getElementById('notes-search-date').value = '';
+      renderNotesFeed();
+    }
+
+    function renderNotesFeed() {
+      const container = document.getElementById('notes-feed-container');
+      const keyword = document.getElementById('notes-search-text').value.trim().toLowerCase();
+      const exactDate = document.getElementById('notes-search-date').value;
+
+      const clearBtn = document.getElementById('clear-filters-btn');
+      if (keyword || exactDate) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+
+      // Sort newest date first, then newest createdAt first
+      const sorted = [...state.notes].sort((a, b) => {
+        if (b.date !== a.date) return b.date.localeCompare(a.date);
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+      const filtered = sorted.filter(note => {
+        const matchesDate = !exactDate || note.date === exactDate;
+        const matchesText = !keyword || note.text.toLowerCase().includes(keyword);
+        return matchesDate && matchesText;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-zinc-800 p-10 text-center space-y-2">
+            <p class="text-sm font-medium text-zinc-400">No notes match your search.</p>
+            <p class="text-xs text-zinc-500">Try clearing the date filter or add a new reflection above.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(note => {
+        const isToday = note.date === getLocalDateStr();
+        return `
+          <div class="group rounded-2xl bg-zinc-900/90 border border-zinc-800 hover:border-zinc-700 p-4 sm:p-5 transition-all flex items-start justify-between gap-4">
+            <div class="space-y-1.5 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-xs mono font-semibold px-2.5 py-0.5 rounded-md ${isToday ? 'bg-orange-500/15 text-orange-300 border border-orange-500/30' : 'bg-zinc-950 text-zinc-400 border border-zinc-800'}">
+                  ${formatDisplayDate(note.date)}${isToday ? ' (Today)' : ''}
+                </span>
+              </div>
+              <p class="text-sm text-zinc-100 leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(note.text)}</p>
+            </div>
+            <button onclick="deleteNote('${note.id}')" title="Delete Note"
+                    class="opacity-60 group-hover:opacity-100 p-2 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-zinc-950 transition shrink-0">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    // ==================== NAVIGATION & MODAL ====================
+    function switchTab(tab) {
+      const dashView = document.getElementById('view-dashboard');
+      const notesView = document.getElementById('view-notes');
+      const dashTab = document.getElementById('tab-dashboard');
+      const notesTab = document.getElementById('tab-notes');
+
+      if (tab === 'dashboard') {
+        dashView.classList.remove('hidden');
+        notesView.classList.add('hidden');
+        dashTab.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all bg-zinc-800 text-white shadow-sm';
+        notesTab.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-zinc-400 hover:text-zinc-200';
+      } else {
+        dashView.classList.add('hidden');
+        notesView.classList.remove('hidden');
+        notesTab.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all bg-zinc-800 text-white shadow-sm';
+        dashTab.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all text-zinc-400 hover:text-zinc-200';
+        renderNotesFeed();
+      }
+    }
+
+    function openHabitModal() {
+      document.getElementById('habit-name-input').value = '';
+      document.getElementById('habit-desc-input').value = '';
+      renderModalPickers();
+      const modal = document.getElementById('habit-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('habit-name-input').focus();
+    }
+
+    function closeHabitModal() {
+      const modal = document.getElementById('habit-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderModalPickers() {
+      document.getElementById('icon-picker').innerHTML = HABIT_ICONS.map(ic => `
+        <button type="button" onclick="selectedIcon='${ic}'; renderModalPickers();"
+                class="h-10 rounded-xl flex items-center justify-center border transition ${selectedIcon === ic ? 'bg-zinc-800 border-orange-500 text-white' : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'}">
+          <i data-lucide="${ic}" class="w-4 h-4"></i>
+        </button>
+      `).join('');
+
+      document.getElementById('color-picker').innerHTML = HABIT_COLORS.map(c => `
+        <button type="button" onclick="selectedColor='${c.id}'; renderModalPickers();"
+                title="${c.name}"
+                class="w-8 h-8 rounded-full transition transform ${selectedColor === c.id ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-zinc-900' : 'opacity-75 hover:opacity-100'}"
+                style="background-color: ${c.hex};">
+        </button>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function createHabit() {
+      const name = document.getElementById('habit-name-input').value.trim();
+      const description = document.getElementById('habit-desc-input').value.trim();
+      if (!name) return;
+
+      state.habits.push({
+        id: 'h-' + Date.now(),
+        name,
+        description,
+        icon: selectedIcon,
+        color: selectedColor,
+        completedDates: []
+      });
+
+      saveState();
+      closeHabitModal();
+      renderHabits();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==================== BOOTSTRAP ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      const today = getLocalDateStr();
+      document.getElementById('quick-note-date').value = today;
+      document.getElementById('tab-note-date').value = today;
+
+      loadState();
+      renderHabits();
+      updateFireDisplay();
+      updateNotesBadge();
+      renderNotesFeed();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
